@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="theme-color" content="#f2f2f7" />
+<title>穿搭</title>
+
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
+  background:#f2f2f7;
+  color:#111;
+}
+.header{
+  position:sticky;
+  top:0;
+  padding:20px;
+  padding-top:env(safe-area-inset-top);
+  background:rgba(255,255,255,0.9);
+  backdrop-filter:blur(20px);
+  font-size:22px;
+  font-weight:600;
+  text-align:center;
+  border-bottom:1px solid #e5e5ea;
+}
+.container{ padding:15px; padding-bottom:80px }
+.card{
+  background:#fff;
+  border-radius:20px;
+  padding:16px;
+  margin-bottom:20px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.05);
+}
+.segmented{
+  display:flex;
+  background:#e5e5ea;
+  border-radius:12px;
+  padding:4px;
+  margin-bottom:12px;
+}
+.segmented button{
+  flex:1;
+  border:none;
+  background:transparent;
+  padding:8px;
+  border-radius:10px;
+  font-size:14px;
+}
+.segmented .active{
+  background:#fff;
+  box-shadow:0 2px 6px rgba(0,0,0,0.1);
+}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(110px,1fr));
+  gap:12px;
+}
+.item{
+  position:relative;
+}
+.item img{
+  width:100%;
+  border-radius:14px;
+  border:3px solid transparent;
+  transition:all 0.2s ease;
+}
+.item.selected img{
+  border:3px solid #007aff;
+  box-shadow:0 0 0 3px rgba(0,122,255,0.2);
+}
+.checkmark{
+  position:absolute;
+  top:6px;
+  right:6px;
+  background:#007aff;
+  color:#fff;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:14px;
+  font-weight:bold;
+}
+textarea{
+  width:100%;
+  margin-top:6px;
+  border-radius:10px;
+  border:1px solid #ddd;
+  padding:6px;
+  font-size:13px;
+}
+button.primary{
+  width:100%;
+  padding:12px;
+  border:none;
+  border-radius:14px;
+  background:#007aff;
+  color:#fff;
+  font-size:16px;
+  font-weight:600;
+}
+.preview img{ max-height:120px; margin-bottom:8px; border-radius:12px }
+.small{ font-size:12px; color:#666 }
+.bottom-nav{
+  position:fixed;
+  bottom:0;
+  width:100%;
+  background:rgba(255,255,255,0.9);
+  backdrop-filter:blur(20px);
+  display:flex;
+  justify-content:space-around;
+  padding:10px 0;
+  border-top:1px solid #e5e5ea;
+}
+.bottom-nav button{
+  background:none;
+  border:none;
+  font-size:13px;
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const {useState,useEffect} = React;
+
+function App(){
+  const [tab,setTab]=useState("closet");
+  const [category,setCategory]=useState("top");
+  const [items,setItems]=useState([]);
+  const [saved,setSaved]=useState([]);
+  const [preview,setPreview]=useState({});
+
+  useEffect(()=>{
+    const data=localStorage.getItem("wardrobe_ios");
+    if(data){
+      const parsed=JSON.parse(data);
+      setItems(parsed.items||[]);
+      setSaved(parsed.saved||[]);
+    }
+  },[]);
+
+  useEffect(()=>{
+    localStorage.setItem("wardrobe_ios",JSON.stringify({items,saved}));
+  },[items,saved]);
+
+  const upload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) {
+      alert("没有选择图片");
+      return;
+    }
+
+    for (const file of files) {
+      if (!file.type.startsWith("image/")) continue;
+
+      try {
+        const reader = new FileReader();
+        const base64 = await new Promise((resolve, reject) => {
+          reader.onload = ev => resolve(ev.target.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+        setItems(prev => [
+          ...prev,
+          {
+            id: Date.now() + Math.random(),
+            category,
+            image: base64,
+            note: ""
+          }
+        ]);
+      } catch (err) {
+        alert("图片读取失败，请重试");
+      }
+    }
+
+    // 关键：清空 input，避免 iOS 选同一张图片无反应
+    e.target.value = "";
+  };
+
+
+  const filter=cat=>items.filter(i=>i.category===cat);
+
+  return(
+    <div>
+      <div className="header">穿搭</div>
+      <div className="container">
+
+        {tab==="closet" && (
+          <div className="card">
+            <div className="segmented">
+              {["top","bottom","shoes"].map(c=>
+                <button
+                  key={c}
+                  className={category===c?"active":""}
+                  onClick={()=>setCategory(c)}>
+                  {c==="top"?"上衣":c==="bottom"?"下衣":"鞋子"}
+                </button>
+              )}
+            </div>
+            <input type="file" multiple onChange={upload}/>
+            <div className="grid" style={{marginTop:12}}>
+              {filter(category).map(item=>(
+                <div key={item.id} className="item">
+                  <img src={item.image} onClick={()=>setPreview(p=>({...p,[category]:item}))}/>
+                  <textarea
+                    placeholder="灵感备注"
+                    value={item.note}
+                    onChange={e=>setItems(prev=>prev.map(i=>i.id===item.id?{...i,note:e.target.value}:i))}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab==="outfit" && (
+          <div className="card">
+            <div className="preview">
+              {preview.top && <img src={preview.top.image}/>}
+              {preview.bottom && <img src={preview.bottom.image}/>}
+              {preview.shoes && <img src={preview.shoes.image}/>}
+            </div>
+            <button className="primary" onClick={()=>{
+              if(!preview.top||!preview.bottom){alert("至少选择上衣和下衣");return;}
+              setSaved(prev=>[...prev,{id:Date.now(),time:new Date().toLocaleString(),outfit:preview}]);
+            }}>保存搭配</button>
+          </div>
+        )}
+
+        {tab==="saved" && (
+          <div className="card">
+            <div className="small">共 {saved.length} 套搭配</div>
+            <div className="grid" style={{marginTop:12}}>
+              {saved.map(o=>(
+                <div key={o.id}>
+                  <div className="small">{o.time}</div>
+                  {o.outfit.top && <img src={o.outfit.top.image}/>}
+                  {o.outfit.bottom && <img src={o.outfit.bottom.image}/>}
+                  {o.outfit.shoes && <img src={o.outfit.shoes.image}/>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+      </div>
+
+      <div className="bottom-nav">
+        <button onClick={()=>setTab("closet")}>衣柜</button>
+        <button onClick={()=>setTab("outfit")}>搭配</button>
+        <button onClick={()=>setTab("saved")}>已保存</button>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
